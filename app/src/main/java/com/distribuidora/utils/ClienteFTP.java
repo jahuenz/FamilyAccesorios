@@ -101,6 +101,15 @@ public class ClienteFTP {
 		return respuesta;
 	}
 
+	public boolean crearDirectorio(String ruta) {
+		try {
+			return ftpClient.makeDirectory(ruta);
+		} catch (IOException ex) {
+			Log.e("FTP", "IOException en crearDirectorio: " + ex.getMessage());
+			return false;
+		}
+	}
+
 	public boolean subir(String archivoLocal, String archivoRemoto) {
 		try {
 			BufferedInputStream buffIn = null;

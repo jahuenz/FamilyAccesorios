@@ -37,7 +37,7 @@ import com.distribuidora.model.CabeceraPedido;
 import com.distribuidora.model.Cliente;
 import com.distribuidora.model.Ruta;
 import com.distribuidora.model.Usuario;
-import com.distribuidora.utils.Javamail;
+import com.distribuidora.utils.ClienteFTP;
 import com.distribuidora.utils.Preferencias;
 import com.distribuidora.utils.VentanaDialogo;
 
@@ -49,12 +49,6 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import javax.activation.DataHandler;
-import javax.activation.FileDataSource;
-import javax.mail.MessagingException;
-import javax.mail.Multipart;
-import javax.mail.internet.MimeBodyPart;
-import javax.mail.internet.MimeMultipart;
 
 public class ListadoClientes extends Activity {
 	List<Cliente> clientes;
@@ -218,7 +212,7 @@ public class ListadoClientes extends Activity {
 			case R.id.itemMantenimiento:
 				Context context = ListadoClientes.this;
 				String title = "Atención!";
-				String message = "Esta seguro que desea enviar los datos de mantenimiento.";
+				String message = "Esta seguro que desea subir los datos de mantenimiento al FTP.";
 				String button1String = "Si";
 				String button2String = "No";
 
@@ -229,7 +223,7 @@ public class ListadoClientes extends Activity {
 
 				ad.setPositiveButton(button1String, new DialogInterface.OnClickListener() {
 					public void onClick(DialogInterface dialog, int arg1) {
-						new MailMantenimiento().execute();
+						new SubirMantenimiento().execute();
 					}
 				});
 
@@ -608,66 +602,55 @@ public class ListadoClientes extends Activity {
 		ciudades_adapter.notifyDataSetChanged();
 	}
 
-	private class MailMantenimiento extends AsyncTask<Void, String, Void> {
+	private class SubirMantenimiento extends AsyncTask<Void, String, Void> {
 
-		File basededatos;
-		Javamail mail;
+		private File basededatos;
 		private ProgressDialog pDialog;
-		private boolean mostrarDialogo = false;
-		private String mensaje = "";
+		private String mensaje = null;
 
 		protected void onPreExecute() {
 			super.onPreExecute();
 			pDialog = new ProgressDialog(ListadoClientes.this);
-			pDialog.setMessage("Enviando datos de mantenimiento...");
+			pDialog.setMessage("Subiendo datos de mantenimiento...");
 			pDialog.setIndeterminate(false);
-			pDialog.setCancelable(true);
+			pDialog.setCancelable(false);
 			pDialog.show();
 
-			mail = new Javamail();
-			mail.setAsunto("Distribuidora Mantenimiento");
-			mail.setDestinatario("dgonzalez@nexosoluciones.com.ar");
-			mail.setRemitente("dgonzalez@nexosoluciones.com.ar", "klaoOeyru");
-
-			basededatos = new File("/data/data/com.distribuidora.distribuidorapreventas/databases/distribuidora.db");
-
+			basededatos = getDatabasePath("distribuidora.db");
 		}
 
 		@Override
 		protected Void doInBackground(Void... params) {
-
-			if (basededatos.exists()) {
-				try {
-					MimeBodyPart mbp1 = new MimeBodyPart();
-					mbp1.setText("Base de datos del telefono a verificar");
-					MimeBodyPart mbp2 = new MimeBodyPart();
-					FileDataSource fds = new FileDataSource(basededatos);
-					mbp2.setDataHandler(new DataHandler(fds)); //add the filedatasource object to your 2nd mimebodypart
-					mbp2.setFileName(fds.getName());
-					Multipart mp = new MimeMultipart();
-					mp.addBodyPart(mbp1);
-					mp.addBodyPart(mbp2);
-					mail.enviar(mp, getApplicationContext());
-				} catch (MessagingException e) {
-					mostrarDialogo = true;
-					mensaje = e.getMessage();
-				}
-			} else {
-				mail.setMensaje("La base de datos del telefono no existe");
-				mail.enviar(getApplicationContext());
+			if (!basededatos.exists()) {
+				mensaje = "La base de datos del telefono no existe";
+				return null;
 			}
-			pDialog.dismiss();
+			Preferencias preferencias = new Preferencias(getApplicationContext());
+			ClienteFTP clienteFtp = new ClienteFTP(preferencias.getServidorFTP(), preferencias.getUsuarioFTP(), preferencias.getContraseniaFTP(), preferencias.getPuertoFTP());
+			if (!clienteFtp.conectar()) {
+				mensaje = "No se pudo conectar al servidor FTP";
+				return null;
+			}
+			try {
+				String dir = "/distribuidora/" + preferencias.getIdVendedor() + "/mantenimiento";
+				clienteFtp.crearDirectorio(dir);
+				if (!clienteFtp.cambiarDirectorio(dir)) {
+					mensaje = "No se pudo acceder al directorio de mantenimiento";
+				} else if (!clienteFtp.subir(basededatos.getAbsolutePath(), "distribuidora.db")) {
+					mensaje = "No se pudo subir la base de datos";
+				}
+			} finally {
+				clienteFtp.desconectar();
+			}
 			return null;
 		}
-
 
 		@Override
 		protected void onPostExecute(Void result) {
 			pDialog.dismiss();
-			if (mostrarDialogo) {
-				VentanaDialogo ventanaDialogo = new VentanaDialogo(ListadoClientes.this, "Error", mensaje, false);
-				ventanaDialogo.mostrar();
-			}
+			boolean error = mensaje != null;
+			VentanaDialogo ventanaDialogo = new VentanaDialogo(ListadoClientes.this, error ? "Error" : "Mantenimiento", error ? mensaje : "Datos subidos correctamente", false);
+			ventanaDialogo.mostrar();
 		}
 	}
 }
