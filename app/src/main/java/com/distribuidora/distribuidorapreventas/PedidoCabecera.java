@@ -97,6 +97,7 @@ public class PedidoCabecera extends Activity {
 	Cliente cliente;
 	CabeceraPedido cabeceraPedido;
 	Long idCabeceraPedido;
+	private boolean ventaGuardada = false;
 	Preferencias preferencias;
 	static final int PICK_CONTACT_REQUEST = 1;
 	List<DetallePedido> detalles_Pedido;
@@ -386,6 +387,7 @@ public class PedidoCabecera extends Activity {
 						}
 
 
+						btn_guardar_pedido.setEnabled(false);
 						iniciarTransaccion(parametros, total, entrega);
 					}
 				}
@@ -728,6 +730,14 @@ public class PedidoCabecera extends Activity {
 		Usuario usuario = usuarioDAO.obtenerUsuario();
 		List<DetallePedidoTemporal> listaPedidosTemporales = detallePedidoTemporalDAO.obtenerDetallePedidos(idCabeceraPedido);
 		String tipoMoviento = spn_tipo_pedido.getSelectedItem().toString();
+
+		// Evita guardar dos veces la misma venta (duplicaba detalle, movimientos y saldo)
+		if (ventaGuardada || !new DetallePedidoDAO(getApplicationContext()).obtenerDetalles(idCabeceraPedido).isEmpty()) {
+			ventaGuardada = true;
+			ventaRealizadaDialogo(tipoMoviento);
+			return;
+		}
+
 		try {
 			transaccionDAO = new TransaccionDAO(getApplicationContext());
 			transaccionDAO.iniciarTransaccion();
@@ -777,10 +787,12 @@ public class PedidoCabecera extends Activity {
 			preferencias.setIdCabeceraPedido(0);
 
 			transaccionDAO.transaccionExitosa();
+			ventaGuardada = true;
 
 			ventaRealizadaDialogo(tipoMoviento);
 
 		} catch (Exception e) {
+			btn_guardar_pedido.setEnabled(true);
 			VentanaDialogo ventanaD = new VentanaDialogo(PedidoCabecera.this, "Error", "Error al guardar la venta", false);
 			ventanaD.mostrar();
 

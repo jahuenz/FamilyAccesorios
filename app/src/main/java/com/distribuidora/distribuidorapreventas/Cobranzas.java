@@ -84,6 +84,7 @@ public class Cobranzas extends Activity {
     private int idCliente;
     private int idValorSeleccionado = EFECTIVO;
     private Long idCobranza;
+    private boolean cobroGuardado = false;
 
     static final int PICK_CONTACT_REQUEST = 1;
     Bitmap src;
@@ -315,6 +316,7 @@ public class Cobranzas extends Activity {
             transaccionDAO.actualizar(RutaDAO.TABLA, parametros, "id_cliente=" + idCliente);
 
             transaccionDAO.transaccionExitosa();
+            cobroGuardado = true;
 
         } catch (Exception e) {
             new VentanaDialogo(Cobranzas.this, "Error", "Error al guardar el cobro", false).mostrar();
@@ -407,8 +409,16 @@ public class Cobranzas extends Activity {
         ad.setCancelable(false);
         ad.setPositiveButton("Aceptar y generar ticket", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface dialog, int arg1) {
-                actualizarBaseDeDatos();
-                generarTicket();
+                // Evita guardar dos veces el mismo cobro (duplicaba cobranza y movimiento)
+                if (!cobroGuardado) {
+                    btnGuardar.setEnabled(false);
+                    actualizarBaseDeDatos();
+                }
+                if (cobroGuardado) {
+                    generarTicket();
+                } else {
+                    btnGuardar.setEnabled(true);
+                }
             }
         });
         ad.show();
