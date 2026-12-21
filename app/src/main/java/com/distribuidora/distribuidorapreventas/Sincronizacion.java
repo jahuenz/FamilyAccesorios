@@ -537,6 +537,10 @@ public class Sincronizacion extends Activity {
 
 					String[] campos = new String[10];
 					campos = texto.split(" ");
+					if (campos.length < 3) { // linea vacia o incompleta: se ignora
+						texto = fIn.readLine();
+						continue;
+					}
 					String tabla = campos[2];
 
 					if (tablas.contains(tabla)) {
@@ -717,6 +721,10 @@ public class Sincronizacion extends Activity {
 					comprobacionArchivoNoNulo = true;
 					String[] campos = new String[10];
 					campos = texto.split(" ");
+					if (campos.length < 3) { // linea vacia o incompleta: se ignora
+						texto = fIn.readLine();
+						continue;
+					}
 					String tabla = campos[2];
 
 					if (tablas.contains(tabla)) {
@@ -873,6 +881,10 @@ public class Sincronizacion extends Activity {
 
 					String[] campos = new String[10];
 					campos = texto.split(" ");
+					if (campos.length < 3) { // linea vacia o incompleta: se ignora
+						texto = fIn.readLine();
+						continue;
+					}
 					String tabla = campos[2];
 
 					if (tablas.contains(tabla)) {
